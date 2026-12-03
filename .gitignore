@@ -20,3 +20,7 @@ coverage/
 .DS_Store
 Thumbs.db
 .idea/
+
+# Claude Code (ค่าส่วนตัว)
+.claude/settings.local.json
+.claude/sounds/
