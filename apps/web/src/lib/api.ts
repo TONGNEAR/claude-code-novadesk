@@ -85,3 +85,24 @@ export const postJson = <T>(path: string, body: unknown) =>
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body)
   })
+
+export type SlaTodayItem = {
+  code: string
+  title: string
+  priority: 1 | 2 | 3 | 4
+  requiresOnsite: boolean
+  customer: { name: string }
+  contract: { tier: ContractTier; tierLabel: string }
+  engineer: { name: string; initials: string } | null
+  sla: { state: SlaState; label: string; target: string; usedPercent: number }
+}
+
+export type SlaToday = {
+  asOf: string
+  summary: {
+    breach: { count: number; longest: string | null }
+    dueWithinHour: { count: number; unassigned: number }
+    paused: { count: number }
+  }
+  items: SlaTodayItem[]
+}
