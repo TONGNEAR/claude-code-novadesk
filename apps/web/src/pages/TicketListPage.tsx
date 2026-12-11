@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { getJson, type TicketListItem } from '../lib/api'
 import { PriorityBars, StatusLabel, TierBadge } from '../components/TicketBadges'
 
@@ -60,7 +61,11 @@ export const TicketListPage = () => {
             <tbody>
               {state.items.map((ticket) => (
                 <tr key={ticket.id} className="border-b border-line last:border-b-0">
-                  <td className="px-4 py-3 whitespace-nowrap text-ink-2">{ticket.code}</td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <Link to={`/tickets/${ticket.code}`} className="text-brand hover:underline">
+                      {ticket.code}
+                    </Link>
+                  </td>
                   <td className="px-4 py-3">
                     <div>{ticket.title}</div>
                     <div className="text-sm text-ink-2">{ticket.customer.name}</div>

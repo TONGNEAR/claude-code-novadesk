@@ -19,13 +19,69 @@ export type TicketListItem = {
   sla: { state: SlaState; label: string; target: string; usedPercent: number }
 }
 
+export type TicketEvent = {
+  id: number
+  kind: 'customer_message' | 'reply' | 'internal_note' | 'system'
+  author: string
+  body: string
+  createdAt: string
+}
+
+export type TicketDetail = {
+  code: string
+  title: string
+  priority: 1 | 2 | 3 | 4
+  status: TicketStatus
+  requiresOnsite: boolean
+  reportedAt: string
+  acknowledgedAt: string | null
+  onsiteAt: string | null
+  resolvedAt: string | null
+  customer: { id: string; name: string }
+  contract: { number: string; tier: ContractTier; endDate: string }
+  site: { name: string } | null
+  engineer: { id: string; name: string; initials: string } | null
+  sla: {
+    stage: 'ack' | 'onsite' | 'resolve' | null
+    stageName: string
+    state: SlaState
+    remainingMinutes: number
+    usedPercent: number
+    label: string
+    target: string
+  }
+  events: TicketEvent[]
+}
+
+export type EngineerSuggestion = {
+  engineerId: string
+  name: string
+  initials: string
+  status: 'available' | 'busy' | 'en_route' | 'onsite'
+  etaMinutes: number
+  sameCustomer: boolean
+  fitsSla: boolean
+  lateByMinutes?: number
+}
+
+export type Suggestions = { remainingMinutes: number | null; items: EngineerSuggestion[] }
+
 type ApiError = { error: { code: string; message: string } }
 
-export const getJson = async <T>(path: string, signal?: AbortSignal): Promise<T> => {
-  const res = await fetch(path, { signal })
+const request = async <T>(path: string, init: RequestInit): Promise<T> => {
+  const res = await fetch(path, init)
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as ApiError | null
     throw new Error(body?.error.message ?? `เรียก ${path} ไม่สำเร็จ (${res.status})`)
   }
   return (await res.json()) as T
 }
+
+export const getJson = <T>(path: string, signal?: AbortSignal) => request<T>(path, { signal })
+
+export const postJson = <T>(path: string, body: unknown) =>
+  request<T>(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  })
