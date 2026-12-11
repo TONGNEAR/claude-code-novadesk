@@ -160,7 +160,7 @@ Error ทุกตัวตอบเป็น `{ "error": { "code": "...", "mess
 | ลำดับ | สถานะ | Code | เมื่อ | message |
 | --- | --- | --- | --- | --- |
 | 1 | 400 | `INVALID_JSON` | Body ไม่ใช่ JSON | อ่านข้อมูลไม่ได้ ตรวจว่าส่ง JSON ที่ถูกต้อง |
-| 2 | 400 | `VALIDATION_ERROR` | `code` ผิดรูปแบบ หรือไม่มี `engineerId` | ข้อมูลไม่ถูกต้อง engineerId: ต้องเลือกช่าง |
+| 2 | 400 | `VALIDATION_ERROR` | `code` ผิดรูปแบบ หรือไม่มี `engineerId` | ข้อมูลไม่ถูกต้อง engineerId: ต้องเลือกช่าง (ถ้า `code` ผิด ใช้ข้อความเดียวกับ 3.1) |
 | 3 | 404 | `NOT_FOUND` | ไม่มี Ticket | ไม่พบ Ticket ND-9999 ตรวจเลข Ticket อีกครั้ง |
 | 4 | 409 | `TICKET_RESOLVED` | Ticket ปิดแล้ว | เหมือน 3.1 |
 | 5 | 422 | `ONSITE_NOT_REQUIRED` | `requires_onsite = false` | เหมือน 3.1 |
@@ -211,7 +211,8 @@ assigned → en_route → onsite → done
 
 - ทุกเหตุการณ์ใช้ `kind: 'system'`, `author: 'ระบบ'`, `created_at` = เวลาปัจจุบัน
 - Ticket ที่ `status = waiting_customer` ไม่เปลี่ยน `status` เพื่อไม่ให้ SLA กลับมานับเอง ฟิลด์อื่นยังบันทึกตามตาราง
-- เมื่อ `done` ถ้าช่างยังมี dispatch อื่นที่ `en_route` หรือ `onsite` ให้สถานะและ `current_site_id` ตามงานนั้นแทน `available`
+- Ticket ที่ถูกปิด (`resolved`) ระหว่างการส่งช่างยังไม่จบ ยังเปลี่ยนสถานะการส่งช่างได้ แต่ไม่เปลี่ยน `status` ของ Ticket
+- เมื่อ `done` ถ้าช่างยังมี dispatch อื่นที่ `en_route` หรือ `onsite` ให้สถานะและ `current_site_id` ตามงานนั้นแทน `available` (ถ้ามีทั้งสองแบบ ยึด `onsite`)
 - เวลาของแต่ละขั้นบันทึกใน `en_route_at`, `onsite_at`, `done_at` ของ dispatch
 
 ## 5. แนวทางเขียน Route (Hono 4.13.23)
@@ -225,8 +226,9 @@ context7 ไม่มีเอกสารแยกสำหรับ 4.13.23 �
   return c.json(await suggestEngineers(db, code, now()))
 })
 .post('/:code/dispatches', async (c) => {
+  const body = await readJson(c.req) // อ่านก่อน เพื่อให้ INVALID_JSON มาเป็นลำดับแรกตามตาราง 3.2
   const { code } = parseOrThrow(ticketCodeParam, c.req.param())
-  const input = parseOrThrow(createDispatchInput, await readJson(c.req))
+  const input = parseOrThrow(createDispatchInput, body)
   return c.json(await createDispatch(db, code, input, now()), 201)
 })
 
@@ -245,7 +247,7 @@ app.route('/api/dispatches', dispatchRoutes(db, now))
 - `c.req.json()` โยน `SyntaxError` เมื่อ Body เสีย ซึ่ง `app.onError` ปัจจุบันจะตอบ 500 (ทดลองแล้วกับเวอร์ชันนี้) จึงต้องมีตัวช่วย `readJson` ใน `lib/` ที่แปลงเป็น `AppError(400, 'INVALID_JSON', ...)`
 - ค่าจาก Path เป็นข้อความเสมอ `dispatchIdParam` ใช้ `z.coerce.number().int().positive()`
 - Route ตรวจ Input แล้วเรียก Service เท่านั้น Service รับ `db` และ `now` ผ่านพารามิเตอร์
-- โมดูล `dispatches` มี `dispatch-routes.ts`, `dispatch-schema.ts`, `dispatch-service.ts`, `dispatches.test.ts`
+- โมดูล `dispatches` มี `dispatch-routes.ts`, `dispatch-schema.ts`, `dispatch-service.ts`, `dispatch.test.ts` และฟังก์ชันคำนวณล้วนใน `eta.ts` กับ `eta.test.ts`
 
 ## 6. Schema ที่ต้องเพิ่ม: `dispatches`
 

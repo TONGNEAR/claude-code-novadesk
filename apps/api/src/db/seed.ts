@@ -2,6 +2,7 @@ import type { Db } from './client'
 import {
   contracts,
   customers,
+  dispatches,
   engineers,
   holidays,
   sites,
@@ -657,6 +658,30 @@ export const seedTickets = async (db: Db, list: SeedTicket[], now: Date) => {
 export const seedDev = async (db: Db, now = new Date()) => {
   await seedReference(db)
   const rows = await seedTickets(db, [...resolvedTickets(), ...OPEN_TICKETS], now)
+
+  // การส่งช่างที่ยังไม่จบ ให้ตรงกับช่างที่กำลังเดินทางหรืออยู่หน้างาน
+  // ใส่เฉพาะข้อมูลเครื่องพัฒนา เทสต์สร้างการส่งช่างเอง
+  const activeDispatches = [
+    { code: 'ND-2019', status: 'onsite', etaMinutes: 60 },
+    { code: 'ND-2034', status: 'en_route', etaMinutes: 75 },
+    { code: 'ND-2038', status: 'en_route', etaMinutes: 20 }
+  ] as const
+  await db.insert(dispatches).values(
+    activeDispatches.map(({ code, status, etaMinutes }) => {
+      const ticket = rows.find((row) => row.code === code)
+      if (!ticket?.engineerId) throw new Error(`Seed: ${code} ต้องมีช่าง`)
+      const assignedAt = ticket.acknowledgedAt ?? ticket.reportedAt
+      return {
+        ticketId: ticket.id,
+        engineerId: ticket.engineerId,
+        status,
+        etaMinutes,
+        assignedAt,
+        enRouteAt: assignedAt,
+        onsiteAt: ticket.onsiteAt
+      }
+    })
+  )
 
   // บทสนทนาของ ND-2042 ตาม Mockup 02-ticket-detail.png
   const nd2042 = rows.find((row) => row.code === 'ND-2042')
