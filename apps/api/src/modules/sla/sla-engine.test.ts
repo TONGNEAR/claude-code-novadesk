@@ -102,3 +102,42 @@ describe('สถานะ SLA', () => {
     expect(run(ticket({ status: 'resolved' }), 'premium', '2026-12-03T11:00')).toBeNull()
   })
 })
+
+// design.md ข้อ 9.5: เกณฑ์ใกล้เกิน การหยุดนับ และเวลาทำการ ต้องครอบคลุมทุกระดับสัญญา
+describe('ครบทุกระดับสัญญา', () => {
+  it.each([
+    // Premium ตอบรับ 15 นาที ขอบใกล้เกิน 3.75 นาที
+    ['premium', false, '2026-12-03T10:11', 'ok'],
+    ['premium', false, '2026-12-03T10:12', 'risk'],
+    ['premium', false, '2026-12-03T10:15', 'breach'],
+    // Basic ถึงหน้างาน 540 นาทีทำการ ครบกำหนด 4 ธ.ค. 10:00 ขอบใกล้เกิน 135 นาที
+    ['basic', true, '2026-12-03T16:44', 'ok'],
+    ['basic', true, '2026-12-03T16:45', 'risk'],
+    ['basic', true, '2026-12-04T10:00', 'breach']
+  ] as const)('%s (ตอบรับแล้ว: %s) ณ %s เป็น %s', (tier, ack, now, state) => {
+    expect(run(ticket(ack ? acknowledged : {}), tier, now)?.state).toBe(state)
+  })
+
+  it.each(['premium', 'standard', 'basic'] as const)('%s หยุดนับเมื่อรอลูกค้า', (tier) => {
+    const t = ticket({
+      ...acknowledged,
+      status: 'waiting_customer',
+      pausedReason: 'รอเปิดห้อง Server'
+    })
+    expect(run(t, tier, '2026-12-04T16:00')).toMatchObject({
+      state: 'paused',
+      target: 'รอเปิดห้อง Server'
+    })
+  })
+
+  // รับแจ้งศุกร์ 16:30: Premium นับต่อ สัญญาอื่นไม่ลดหลังเลิกงานและวันหยุด
+  it.each([
+    ['premium', 30, -90],
+    ['standard', 180, 180],
+    ['basic', 480, 480]
+  ] as const)('%s เวลาที่เหลือนอกเวลาทำการ', (tier, at18, at20) => {
+    const t = ticket({ ...acknowledged, reportedAt: th('2026-12-04T16:30').toISOString() })
+    expect(run(t, tier, '2026-12-04T18:00')?.remainingMinutes).toBe(at18)
+    expect(run(t, tier, '2026-12-04T20:00')?.remainingMinutes).toBe(at20)
+  })
+})
