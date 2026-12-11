@@ -1,7 +1,15 @@
-import { eq } from 'drizzle-orm'
+import { and, asc, eq, ne } from 'drizzle-orm'
 import type { Db } from '../../db/client'
 import { engineers, sites } from '../../db/schema'
 import { notFound } from '../../lib/errors'
+import type { EngineerListQuery } from './engineer-schema'
+
+export const listEngineers = async (db: Db, { team }: EngineerListQuery) =>
+  db
+    .select()
+    .from(engineers)
+    .where(and(ne(engineers.status, 'off'), team ? eq(engineers.team, team) : undefined))
+    .orderBy(asc(engineers.name))
 
 export const getEngineer = async (db: Db, id: string) => {
   const [row] = await db

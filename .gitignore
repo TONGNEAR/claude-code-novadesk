@@ -1,3 +1,6 @@
+# setting.local.json
+.claude/setting.local.json
+
 # Dependencies
 node_modules/
 
